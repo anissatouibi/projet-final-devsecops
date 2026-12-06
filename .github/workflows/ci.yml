@@ -51,7 +51,11 @@ jobs:
       - name: Build and test with Maven
         run: mvn -B clean verify
 
-      # 7. Analyse statique du code avec SonarCloud (après les tests, pour la couverture)
+      # 7. Copier les bibliothèques du projet pour que SonarCloud les connaisse
+      - name: Copy Maven dependencies for SonarCloud
+        run: mvn -B dependency:copy-dependencies -DincludeScope=test -DoutputDirectory=target/dependency
+
+      # 8. Analyse statique du code avec SonarCloud (après les tests, pour la couverture)
       - name: SonarCloud Scan
         uses: SonarSource/sonarqube-scan-action@v8.2.1
         env:
@@ -65,20 +69,22 @@ jobs:
             -Dsonar.tests=src/test/java
             -Dsonar.java.binaries=target/classes
             -Dsonar.java.test.binaries=target/test-classes
+            -Dsonar.java.libraries=target/dependency/*.jar
+            -Dsonar.java.test.libraries=target/dependency/*.jar
             -Dsonar.coverage.jacoco.xmlReportPaths=target/site/jacoco/jacoco.xml
 
-      # 8. Se connecter à Docker Hub avec le jeton (jamais le mot de passe)
+      # 9. Se connecter à Docker Hub avec le jeton (jamais le mot de passe)
       - name: Login to Docker Hub
         uses: docker/login-action@v3
         with:
           username: ${{ secrets.DOCKERHUB_USERNAME }}
           password: ${{ secrets.DOCKERHUB_TOKEN }}
 
-      # 9. Construire l'image Docker
+      # 10. Construire l'image Docker
       - name: Build Docker image
         run: docker build -t $DOCKER_IMAGE_NAME .
 
-      # 10. Tester l'image : lancer le conteneur et attendre qu'il réponde
+      # 11. Tester l'image : lancer le conteneur et attendre qu'il réponde
       - name: Test Docker image locally
         run: |
           docker run -d -p 8080:8080 --name incidenttracker-test $DOCKER_IMAGE_NAME
@@ -86,11 +92,11 @@ jobs:
           docker stop incidenttracker-test
           docker rm incidenttracker-test
 
-      # 11. Afficher les détails de l'image (nom, tag, taille)
+      # 12. Afficher les détails de l'image (nom, tag, taille)
       - name: Show Docker image details
         run: docker image ls $DOCKER_IMAGE_NAME
 
-      # 12. Scanner l'image avec Trivy (bloque si vulnérabilité CRITICAL ou HIGH)
+      # 13. Scanner l'image avec Trivy (bloque si vulnérabilité CRITICAL ou HIGH)
       - name: Scan Docker image with Trivy
         uses: aquasecurity/trivy-action@v0.36.0
         with:
@@ -101,7 +107,7 @@ jobs:
           severity: 'CRITICAL,HIGH'
           limit-severities-for-sarif: true
 
-      # 13. Conserver le rapport Trivy (même si le scan échoue)
+      # 14. Conserver le rapport Trivy (même si le scan échoue)
       - name: Upload Trivy report
         if: always()
         uses: actions/upload-artifact@v4
@@ -109,7 +115,7 @@ jobs:
           name: trivy-report
           path: trivy-results.sarif
 
-      # 14. Publier l'image sur Docker Hub (uniquement sur un push, pas sur une PR)
+      # 15. Publier l'image sur Docker Hub (uniquement sur un push, pas sur une PR)
       - name: Push Docker image to Docker Hub
         if: github.event_name == 'push'
         run: docker push $DOCKER_IMAGE_NAME
