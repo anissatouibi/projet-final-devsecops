@@ -79,11 +79,21 @@ jobs:
         uses: aquasecurity/trivy-action@v0.36.0
         with:
           image-ref: ${{ env.DOCKER_IMAGE_NAME }}
-          format: 'table'
+          format: 'sarif'
+          output: 'trivy-results.sarif'
           exit-code: '1'
           severity: 'CRITICAL,HIGH'
+          limit-severities-for-sarif: true
 
-      # 12. Publier l'image sur Docker Hub (uniquement sur un push, pas sur une PR)
+      # 12. Conserver le rapport Trivy (même si le scan échoue)
+      - name: Upload Trivy report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: trivy-report
+          path: trivy-results.sarif
+
+      # 13. Publier l'image sur Docker Hub (uniquement sur un push, pas sur une PR)
       - name: Push Docker image to Docker Hub
         if: github.event_name == 'push'
         run: docker push $DOCKER_IMAGE_NAME
