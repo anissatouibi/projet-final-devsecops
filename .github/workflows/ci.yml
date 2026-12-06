@@ -53,7 +53,7 @@ jobs:
 
       # 7. Copier les bibliothèques du projet pour que SonarCloud les connaisse
       - name: Copy Maven dependencies for SonarCloud
-        run: mvn -B dependency:copy-dependencies -DincludeScope=test -DoutputDirectory=target/dependency
+        run: mvn -B org.apache.maven.plugins:maven-dependency-plugin:3.8.1:copy-dependencies -DincludeScope=test -DoutputDirectory=target/dependency
 
       # 8. Analyse statique du code avec SonarCloud (après les tests, pour la couverture)
       - name: SonarCloud Scan
