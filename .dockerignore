@@ -1,0 +1,4 @@
+# Tout exclure du contexte de build, puis n'autoriser que le jar final.
+# Évite d'envoyer sources, secrets (.env), historique git ou fichiers d'IDE au démon Docker.
+*
+!target/incidenttracker.jar
