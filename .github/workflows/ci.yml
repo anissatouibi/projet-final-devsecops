@@ -20,13 +20,14 @@ jobs:
         uses: actions/checkout@v5
         with:
           fetch-depth: 0
-            # Gitleaks scan (avant la compilation)
+
+      # 2. Gitleaks scan (avant la compilation)
       - name: Run Gitleaks scan
         uses: gitleaks/gitleaks-action@v2
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
-      # Conserver le rapport Gitleaks (même si le scan échoue)
+      # 3. Conserver le rapport Gitleaks (même si le scan échoue)
       - name: Upload Gitleaks report
         if: always()
         uses: actions/upload-artifact@v4
@@ -34,7 +35,7 @@ jobs:
           name: gitleaks-report
           path: results.sarif
 
-      # 2. Installer Java 17 (même version que le pom.xml et le Dockerfile)
+      # 4. Installer Java 17 (même version que le pom.xml et le Dockerfile)
       - name: Set up JDK 17
         uses: actions/setup-java@v5
         with:
@@ -42,26 +43,26 @@ jobs:
           distribution: 'temurin'
           cache: maven
 
-      # 3. Compiler le code Java
+      # 5. Compiler le code Java
       - name: Compile Java
         run: mvn -B compile
 
-      # 4. Construire le .jar ET exécuter tous les tests
+      # 6. Construire le .jar ET exécuter tous les tests
       - name: Build and test with Maven
         run: mvn -B clean verify
 
-      # 5. Se connecter à Docker Hub avec le jeton (jamais le mot de passe)
+      # 7. Se connecter à Docker Hub avec le jeton (jamais le mot de passe)
       - name: Login to Docker Hub
         uses: docker/login-action@v3
         with:
           username: ${{ secrets.DOCKERHUB_USERNAME }}
           password: ${{ secrets.DOCKERHUB_TOKEN }}
 
-      # 6. Construire l'image Docker
+      # 8. Construire l'image Docker
       - name: Build Docker image
         run: docker build -t $DOCKER_IMAGE_NAME .
 
-      # 7. Tester l'image : lancer le conteneur et attendre qu'il réponde
+      # 9. Tester l'image : lancer le conteneur et attendre qu'il réponde
       - name: Test Docker image locally
         run: |
           docker run -d -p 8080:8080 --name incidenttracker-test $DOCKER_IMAGE_NAME
@@ -69,7 +70,20 @@ jobs:
           docker stop incidenttracker-test
           docker rm incidenttracker-test
 
-      # 8. Publier l'image sur Docker Hub (uniquement sur un push, pas sur une PR)
+      # 10. Afficher les détails de l'image (nom, tag, taille)
+      - name: Show Docker image details
+        run: docker image ls $DOCKER_IMAGE_NAME
+
+      # 11. Scanner l'image avec Trivy (bloque si vulnérabilité CRITICAL ou HIGH)
+      - name: Scan Docker image with Trivy
+        uses: aquasecurity/trivy-action@v0.36.0
+        with:
+          image-ref: ${{ env.DOCKER_IMAGE_NAME }}
+          format: 'table'
+          exit-code: '1'
+          severity: 'CRITICAL,HIGH'
+
+      # 12. Publier l'image sur Docker Hub (uniquement sur un push, pas sur une PR)
       - name: Push Docker image to Docker Hub
         if: github.event_name == 'push'
         run: docker push $DOCKER_IMAGE_NAME
