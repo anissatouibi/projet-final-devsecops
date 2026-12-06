@@ -15,9 +15,24 @@ jobs:
       DOCKER_IMAGE_NAME: ${{ secrets.DOCKERHUB_USERNAME }}/incidenttracker:latest
 
     steps:
-      # 1. Récupérer le code du dépôt
+      # 1. Récupérer le code ET tout l'historique (nécessaire pour Gitleaks)
       - name: Checkout repository
         uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+            # Gitleaks scan (avant la compilation)
+      - name: Run Gitleaks scan
+        uses: gitleaks/gitleaks-action@v2
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      # Conserver le rapport Gitleaks (même si le scan échoue)
+      - name: Upload Gitleaks report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: gitleaks-report
+          path: results.sarif
 
       # 2. Installer Java 17 (même version que le pom.xml et le Dockerfile)
       - name: Set up JDK 17
