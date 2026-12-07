@@ -119,3 +119,71 @@ jobs:
       - name: Push Docker image to Docker Hub
         if: github.event_name == 'push'
         run: docker push $DOCKER_IMAGE_NAME
+
+      # 16. Envoyer un e-mail si une étape a échoué
+      - name: Notify by email on failure
+        if: failure()
+        env:
+          MAIL_USERNAME: ${{ secrets.MAIL_USERNAME }}
+          MAIL_PASSWORD: ${{ secrets.MAIL_PASSWORD }}
+          MAIL_TO: ${{ secrets.MAIL_TO }}
+          COMMIT_MSG: ${{ github.event.head_commit.message }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          cat > mail.txt <<EOF
+          From: CI incidenttracker <$MAIL_USERNAME>
+          To: $MAIL_TO
+          Subject: [ECHEC] Pipeline incidenttracker - commit ${GITHUB_SHA::7}
+          Content-Type: text/plain; charset=UTF-8
+
+          Le pipeline CI/CD a échoué : aucune image n'a été publiée.
+
+          Dépôt   : $GITHUB_REPOSITORY
+          Branche : $GITHUB_REF_NAME
+          Commit  : $GITHUB_SHA
+          Auteur  : $GITHUB_ACTOR
+          Message : $COMMIT_MSG
+
+          Détails et journaux : $RUN_URL
+          EOF
+          curl --silent --show-error --ssl-reqd \
+            --url "smtps://smtp.gmail.com:465" \
+            --user "$MAIL_USERNAME:$MAIL_PASSWORD" \
+            --mail-from "$MAIL_USERNAME" \
+            --mail-rcpt "$MAIL_TO" \
+            --upload-file mail.txt
+
+      # 17. Envoyer un e-mail quand une nouvelle image a été publiée
+      - name: Notify by email on publication
+        if: success() && github.event_name == 'push'
+        env:
+          MAIL_USERNAME: ${{ secrets.MAIL_USERNAME }}
+          MAIL_PASSWORD: ${{ secrets.MAIL_PASSWORD }}
+          MAIL_TO: ${{ secrets.MAIL_TO }}
+          COMMIT_MSG: ${{ github.event.head_commit.message }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          DIGEST=$(docker inspect --format='{{index .RepoDigests 0}}' "$DOCKER_IMAGE_NAME")
+          cat > mail.txt <<EOF
+          From: CI incidenttracker <$MAIL_USERNAME>
+          To: $MAIL_TO
+          Subject: [OK] Nouvelle image incidenttracker publiee - commit ${GITHUB_SHA::7}
+          Content-Type: text/plain; charset=UTF-8
+
+          Tous les contrôles de sécurité ont réussi et l'image a été publiée.
+
+          Contrôles validés : Gitleaks, tests (JaCoCo), SonarCloud, test du conteneur, Trivy
+          Image publiée     : $DIGEST
+
+          Commit  : $GITHUB_SHA
+          Auteur  : $GITHUB_ACTOR
+          Message : $COMMIT_MSG
+
+          Détails : $RUN_URL
+          EOF
+          curl --silent --show-error --ssl-reqd \
+            --url "smtps://smtp.gmail.com:465" \
+            --user "$MAIL_USERNAME:$MAIL_PASSWORD" \
+            --mail-from "$MAIL_USERNAME" \
+            --mail-rcpt "$MAIL_TO" \
+            --upload-file mail.txt
