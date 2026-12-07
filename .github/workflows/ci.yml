@@ -56,6 +56,8 @@ jobs:
         run: mvn -B org.apache.maven.plugins:maven-dependency-plugin:3.8.1:copy-dependencies -DincludeScope=test -DoutputDirectory=target/dependency
 
       # 8. Analyse statique du code avec SonarCloud (après les tests, pour la couverture)
+            # 8. Analyse statique du code avec SonarCloud (après les tests, pour la couverture)
+
       - name: SonarCloud Scan
         uses: SonarSource/sonarqube-scan-action@v8.2.1
         env:
